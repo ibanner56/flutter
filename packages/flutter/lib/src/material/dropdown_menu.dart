@@ -1273,6 +1273,15 @@ class _DropdownMenuState<T> extends State<DropdownMenu<T>> {
           onTap: isButton && widget.enabled
               ? () {
                   handlePressed(controller, focusForKeyboard: !canRequestFocus());
+                  if (canRequestFocus()) {
+                    // A pointer tap on the read-only TextField also focuses it
+                    // (see TextSelectionGestureDetectorBuilder.onSingleTapUp),
+                    // so do the same here.
+                    final Object? textFieldState = _anchorKey.currentState;
+                    if (textFieldState is TextSelectionGestureDetectorBuilderDelegate) {
+                      textFieldState.editableTextKey.currentState?.requestKeyboard();
+                    }
+                  }
                 }
               : null,
           onExpand: _controller.isOpen
