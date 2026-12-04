@@ -1266,6 +1266,15 @@ class _DropdownMenuState<T> extends State<DropdownMenu<T>> {
                     : localizations.expandedHint
               : null,
           expanded: _controller.isOpen,
+          // When the field acts as a button, the read-only TextField does not
+          // provide a semantics tap action, so provide one here. Without it,
+          // assistive technologies that activate a node (such as Switch Access,
+          // Voice Access, Switch Control and Voice Control) cannot open the menu.
+          onTap: isButton && widget.enabled
+              ? () {
+                  handlePressed(controller, focusForKeyboard: !canRequestFocus());
+                }
+              : null,
           onExpand: _controller.isOpen
               ? null
               : () {

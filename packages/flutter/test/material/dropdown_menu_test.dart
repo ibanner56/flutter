@@ -3769,10 +3769,11 @@ void main() {
     expect(
       tester.getSemantics(find.byType(TextField)),
       kIsWeb
-          ? matchesSemantics(isButton: true, hasExpandedState: true)
+          ? matchesSemantics(isButton: true, hasExpandedState: true, hasTapAction: true)
           : matchesSemantics(
               isButton: true,
               hasExpandedState: true,
+              hasTapAction: true,
               hasFocusAction: true,
               isTextField: true,
               isFocusable: true,
@@ -3784,6 +3785,58 @@ void main() {
             ),
     );
   });
+
+  // This is a regression test for https://github.com/flutter/flutter/issues/197952.
+  testWidgets('SemanticsAction.tap toggles the menu when DropdownMenu.requestFocusOnTap is false', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    Widget buildDropdownMenu({bool enabled = true}) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: DropdownMenu<TestMenu>(
+              enabled: enabled,
+              requestFocusOnTap: false,
+              dropdownMenuEntries: menuChildren,
+              label: const Text('Test'),
+            ),
+          ),
+        ),
+      );
+    }
+
+    bool isMenuOpen() {
+      // _DropdownMenuBody always builds one hidden copy of each entry to
+      // compute its width; the open menu adds a second one.
+      return find.widgetWithText(MenuItemButton, TestMenu.mainMenu0.label).evaluate().length == 2;
+    }
+
+    await tester.pumpWidget(buildDropdownMenu());
+    expect(isMenuOpen(), isFalse);
+
+    final SemanticsNode node = tester.getSemantics(find.byType(TextField));
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(isMenuOpen(), isTrue);
+
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      tester.getSemantics(find.byType(TextField)).id,
+      SemanticsAction.tap,
+    );
+    await tester.pumpAndSettle();
+    expect(isMenuOpen(), isFalse);
+
+    await tester.pumpWidget(buildDropdownMenu(enabled: false));
+    expect(
+      tester.getSemantics(find.byType(TextField)).getSemanticsData().hasAction(SemanticsAction.tap),
+      isFalse,
+    );
+
+    handle.dispose();
+  }, variant: TargetPlatformVariant.all());
 
   // This is a regression test for https://github.com/flutter/flutter/issues/151854.
   testWidgets('scrollToHighlight does not scroll parent', (WidgetTester tester) async {
@@ -4446,7 +4499,7 @@ void main() {
                               SemanticsFlag.isButton,
                               SemanticsFlag.hasExpandedState,
                             ],
-                            actions: <SemanticsAction>[SemanticsAction.expand],
+                            actions: <SemanticsAction>[SemanticsAction.tap, SemanticsAction.expand],
                           )
                         else
                           TestSemantics(
@@ -4462,6 +4515,7 @@ void main() {
                               SemanticsFlag.hasExpandedState,
                             ],
                             actions: <SemanticsAction>[
+                              SemanticsAction.tap,
                               SemanticsAction.focus,
                               SemanticsAction.expand,
                             ],
