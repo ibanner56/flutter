@@ -3787,84 +3787,103 @@ void main() {
   });
 
   // This is a regression test for https://github.com/flutter/flutter/issues/197952.
-  testWidgets('SemanticsAction.tap toggles the menu when DropdownMenu.requestFocusOnTap is false', (
-    WidgetTester tester,
-  ) async {
-    Widget buildDropdownMenu({bool enabled = true}) {
-      return MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: DropdownMenu<TestMenu>(
-              enabled: enabled,
-              requestFocusOnTap: false,
-              dropdownMenuEntries: menuChildren,
-              label: const Text('Test'),
-            ),
-          ),
-        ),
-      );
-    }
-
-    bool isMenuOpen() => tester.widget<MenuAnchor>(find.byType(MenuAnchor)).controller!.isOpen;
-
-    await tester.pumpWidget(buildDropdownMenu());
-    expect(isMenuOpen(), isFalse);
-
-    final SemanticsNode node = tester.getSemantics(find.byType(TextField));
-    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
-    await tester.pumpAndSettle();
-    expect(isMenuOpen(), isTrue);
-
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      tester.getSemantics(find.byType(TextField)).id,
-      SemanticsAction.tap,
-    );
-    await tester.pumpAndSettle();
-    expect(isMenuOpen(), isFalse);
-
-    await tester.pumpWidget(buildDropdownMenu(enabled: false));
-    expect(
-      tester.getSemantics(find.byType(TextField)).getSemanticsData().hasAction(SemanticsAction.tap),
-      isFalse,
-    );
-  }, variant: TargetPlatformVariant.all());
-
-  // This is a regression test for https://github.com/flutter/flutter/issues/197952.
   testWidgets(
-    'SemanticsAction.tap focuses a focusable select-only DropdownMenu like a pointer tap',
+    'SemanticsAction.tap toggles an enabled DropdownMenu when requestFocusOnTap is false',
     (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
+      Widget buildDropdownMenu({bool enabled = true}) {
+        return MaterialApp(
           home: Scaffold(
             body: Center(
               child: DropdownMenu<TestMenu>(
-                selectOnly: true,
-                requestFocusOnTap: true,
+                enabled: enabled,
+                requestFocusOnTap: false,
                 dropdownMenuEntries: menuChildren,
                 label: const Text('Test'),
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
 
-      final MenuAnchor anchor = tester.widget<MenuAnchor>(find.byType(MenuAnchor));
-      FocusNode textFieldFocusNode() =>
-          tester.widget<EditableText>(find.byType(EditableText)).focusNode;
-      expect(anchor.controller!.isOpen, isFalse);
-      expect(textFieldFocusNode().hasFocus, isFalse);
+      bool isMenuOpen() => tester.widget<MenuAnchor>(find.byType(MenuAnchor)).controller!.isOpen;
+
+      await tester.pumpWidget(buildDropdownMenu());
+      expect(isMenuOpen(), isFalse);
+
+      final SemanticsNode node = tester.getSemantics(find.byType(TextField));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(isMenuOpen(), isTrue);
 
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
         tester.getSemantics(find.byType(TextField)).id,
         SemanticsAction.tap,
       );
       await tester.pumpAndSettle();
+      expect(isMenuOpen(), isFalse);
 
-      expect(anchor.controller!.isOpen, isTrue);
-      expect(textFieldFocusNode().hasFocus, isTrue);
+      await tester.pumpWidget(buildDropdownMenu(enabled: false));
+      expect(
+        tester
+            .getSemantics(find.byType(TextField))
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isFalse,
+      );
     },
+    variant: TargetPlatformVariant.all(),
+  );
+
+  // This is a regression test for https://github.com/flutter/flutter/issues/197952.
+  testWidgets(
+    'SemanticsAction.tap focuses a focusable select-only DropdownMenu like a pointer tap',
+    (WidgetTester tester) async {
+      // Records the menu state, focus and input connection after one kind of tap
+      // on a freshly built menu.
+      Future<(bool, bool, bool)> tapAndRecord({required bool semantic}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: DropdownMenu<TestMenu>(
+                  key: UniqueKey(),
+                  selectOnly: true,
+                  requestFocusOnTap: true,
+                  dropdownMenuEntries: menuChildren,
+                  label: const Text('Test'),
+                ),
+              ),
+            ),
+          ),
+        );
+        bool isMenuOpen() => tester.widget<MenuAnchor>(find.byType(MenuAnchor)).controller!.isOpen;
+        bool hasFocus() =>
+            tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+        expect(isMenuOpen(), isFalse);
+        expect(hasFocus(), isFalse);
+
+        if (semantic) {
+          tester.binding.pipelineOwner.semanticsOwner!.performAction(
+            tester.getSemantics(find.byType(TextField)).id,
+            SemanticsAction.tap,
+          );
+        } else {
+          await tester.tap(find.byType(TextField));
+        }
+        await tester.pumpAndSettle();
+        return (isMenuOpen(), hasFocus(), tester.testTextInput.hasAnyClients);
+      }
+
+      final (bool, bool, bool) pointer = await tapAndRecord(semantic: false);
+      final (bool, bool, bool) semantic = await tapAndRecord(semantic: true);
+
+      expect(pointer.$1, isTrue, reason: 'pointer tap opens the menu');
+      expect(pointer.$2, isTrue, reason: 'pointer tap focuses the field');
+      expect(semantic, pointer);
+    },
+    variant: TargetPlatformVariant.all(),
   );
 
   // This is a regression test for https://github.com/flutter/flutter/issues/151854.

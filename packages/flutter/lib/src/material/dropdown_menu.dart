@@ -1272,8 +1272,9 @@ class _DropdownMenuState<T> extends State<DropdownMenu<T>> {
           // Voice Access, Switch Control and Voice Control) cannot open the menu.
           onTap: isButton && widget.enabled
               ? () {
-                  handlePressed(controller, focusForKeyboard: !canRequestFocus());
-                  if (canRequestFocus()) {
+                  final bool canFocus = canRequestFocus();
+                  handlePressed(controller, focusForKeyboard: !canFocus);
+                  if (canFocus) {
                     // A pointer tap on the read-only TextField also focuses it
                     // (see TextSelectionGestureDetectorBuilder.onSingleTapUp),
                     // so do the same here.
